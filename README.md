@@ -1,124 +1,106 @@
 # Audio Customer Support Agent
 
-A **production-ready** audio-based customer support agent that processes queries through a complete **STT → RAG → TTS** pipeline.
+An audio-based customer support assistant that turns speech into a grounded spoken reply.
 
-**Full end-to-end workflow**: Audio Input → Speech Recognition → Knowledge Base Retrieval → Clean Answer Generation → Audio Synthesis → Response
+Pipeline:
 
-### Key Features
-- ✅ Speech-to-Text (OpenAI Whisper, local inference)
-- ✅ Retrieval-Augmented Generation (ChromaDB, Semantic Search)
-- ✅ Text-to-Speech (Edge-TTS, natural audio)
-- ✅ REST API (FastAPI with JSON responses)
-- ✅ Web UI (Streamlit for testing)
-- ✅ Base64 audio responses (easy frontend integration)
-- ✅ Production-ready logging and error handling
+Audio input → Whisper STT → ChromaDB RAG → Groq LLM → Edge-TTS → audio response
 
-## Tech Stack
+## Features
 
-- **Backend**: FastAPI + Uvicorn
-- **STT**: OpenAI Whisper (local, CPU-friendly)
-- **RAG**: ChromaDB + Sentence Transformers
-- **TTS**: Edge-TTS (free, no API key needed)
-- **Frontend**: Streamlit
-- **Database**: ChromaDB (persistent)
-- **Python**: 3.9+
+- Speech-to-text with local Whisper inference
+- Retrieval over a persistent ChromaDB knowledge base
+- Groq-backed answer generation with grounded prompts
+- Text-to-speech with Edge-TTS
+- FastAPI backend with JSON APIs
+- Streamlit UI for text chat, audio upload, and microphone recording
+- Base64 audio responses for easy frontend integration
 
-## Setup & Installation
+## Stack
 
-### 1. Prerequisites
-- Python 3.9+
-- Git
-- FFmpeg (auto-managed via `imageio-ffmpeg`)
+- Backend: FastAPI, Uvicorn
+- STT: OpenAI Whisper
+- Retrieval: ChromaDB, sentence-transformers
+- LLM: Groq API
+- TTS: Edge-TTS
+- UI: Streamlit
+- Python: 3.9+
 
-### 2. Clone & Install
+## Project Structure
+
+- `src/api/server.py` - FastAPI app and endpoints
+- `src/pipeline.py` - STT → LLM → TTS orchestration
+- `src/llm/agent.py` - Retrieval, prompt building, Groq calls
+- `src/llm/knowledge_base.py` - Support articles and metadata
+- `src/stt/base_stt.py` - Whisper wrapper and ffmpeg setup
+- `src/tts/base_tts.py` - Edge-TTS wrapper
+- `streamlit_app.py` - UI for text and audio testing
+- `src/utils/kb_test.py` - Knowledge base test helper
+- `tests/test_stt.py` - STT test scaffold
+
+## Setup
+
+1. Create and activate a virtual environment.
 
 ```bash
-git clone <repo-url>
-cd audio_support_agent
-
-# Create virtual environment
 python -m venv .venv
-
-# Activate
-# Windows
 .venv\Scripts\activate
-# macOS/Linux
-source .venv/bin/activate
+```
 
-# Install dependencies
+2. Install dependencies.
+
+```bash
 pip install -r requirements.txt
 ```
 
-### 3. Environment Configuration
+3. Copy `.env.example` to `.env` and fill in your Groq key.
 
-Create `.env` file:
-
-```bash
-# Optional: For external LLM calls (leave empty for RAG-only)
-GROQ_API_KEY=your_api_key_here
-
-# Model settings
-STT_MODEL=base                          # tiny, base, small, medium, large
-GROQ_MODEL=llama-3.3-70b-versatile
-GROQ_TEMPERATURE=0.2
+```env
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=groq-1.5-mini
+GROQ_TEMPERATURE=0.7
+STT_MODEL=base
 TTS_VOICE=en-US-AriaNeural
+FASTAPI_HOST=0.0.0.0
+FASTAPI_PORT=8000
 ```
 
-**Note**: The system works perfectly with RAG-only mode (no external LLM needed). Leave `GROQ_API_KEY` empty to use local responses.
+The repository includes `.gitignore` so `.env`, `.venv`, and generated data are not committed.
 
-## Running the Application
+## Run the App
 
-### Backend Server
+Start the API server:
 
 ```bash
-cd audio_support_agent
 python -m src.api.server
 ```
 
-Server starts at: `http://localhost:8000`
-- API Docs (Swagger): `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
+Open API docs:
 
-### Frontend UI (Streamlit)
+- `http://localhost:8000/docs`
+- `http://localhost:8000/redoc`
+
+Start the Streamlit UI:
 
 ```bash
 streamlit run streamlit_app.py
 ```
 
-UI starts at: `http://localhost:8501`
+Open the UI at:
 
-### What to Expect on Startup
+- `http://localhost:8501`
 
-1. **STT**: Whisper model downloads (~140MB on first run)
-2. **Knowledge Base**: 16 documents ingested into ChromaDB
-3. **Embeddings**: Sentence Transformers model loaded
-4. **Server Ready**: Full pipeline initialized
+## API Endpoints
 
-Startup time: ~2-3 minutes first run, ~30 seconds thereafter
+### Health
 
-## API Reference
-
-### 1. Health Check
-```bash
+```http
 GET /health
 ```
 
-**Response:**
-```json
-{
-  "status": "healthy",
-  "components": {
-    "pipeline_initialized": true,
-    "stt_ready": true,
-    "llm_ready": true,
-    "tts_ready": true
-  },
-  "message": "All components ready"
-}
-```
+### Text chat
 
-### 2. Text Chat
-```bash
+```http
 POST /chat/text
 Content-Type: application/json
 
@@ -128,47 +110,52 @@ Content-Type: application/json
 }
 ```
 
-**Response:**
-```json
-{
-  "response_text": "We offer a 30-day return policy. Items must be unused and in original packaging.",
-  "audio_available": true,
-  "processing_time_ms": 245
-}
-```
+### Audio chat
 
-### 3. Audio Chat (Complete Pipeline)
-```bash
+```http
 POST /chat/audio
 Content-Type: multipart/form-data
 
 audio=@user_question.wav
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "audio_response": "//NExAAiVAP8...(base64 MP3)...",
-  "transcript": {
-    "user_input": "What is your return policy?",
-    "agent_response": "We offer a 30-day return policy. Items must be unused and in original packaging."
-  },
-  "processing_time_ms": 1234
-}
-```
+Returns base64 audio plus the transcript and processing time.
 
-### 4. STT Debug
-```bash
+### STT debug
+
+```http
 POST /debug/stt
 Content-Type: multipart/form-data
 
 audio=@user_question.wav
 ```
 
-**Response:**
-```json
-{
-  "transcription": "What is your return policy?"
-}
+## Knowledge Base
+
+The knowledge base lives in `src/llm/knowledge_base.py` and is loaded into ChromaDB at startup. If you edit the KB file and restart the server, the agent will reingest documents as needed.
+
+You can inspect the KB with:
+
+```bash
+python src/utils/kb_test.py
+```
+
+## GitHub Upload
+
+This repo is ready to publish. Use these commands from the project root:
+
+```bash
+git init
+git add .
+git commit -m "Initial commit"
+git branch -M main
+git remote add origin https://github.com/MishraNehal/Audio-Customer-Support-Agent.git
+git push -u origin main
+```
+
+If the remote already exists:
+
+```bash
+git remote set-url origin https://github.com/MishraNehal/Audio-Customer-Support-Agent.git
+git push -u origin main
 ```
